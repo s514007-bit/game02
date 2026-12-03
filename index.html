@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#bdeBff">
+  <title>123 木頭人</title>
+  <style>
+    :root { color-scheme: light; font-family: "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh; margin: 0; padding: 24px;
+      display: grid; place-items: center;
+      background: radial-gradient(ellipse at 50% 10%, #f5fcff 0, #dff5ff 48%, #c4e9f4 100%);
+      color: #24445c;
+    }
+    main { width: min(100%, 960px); }
+    .topbar { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin: 0 4px 12px; }
+    h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); letter-spacing: .08em; }
+    .hint { margin: 5px 0 0; color: #547080; font-size: 14px; }
+    .badge { padding: 7px 12px; border: 1px solid #c4dce5; border-radius: 999px; background: #ffffffb8; font-size: 13px; white-space: nowrap; }
+    .game-shell { overflow: hidden; border: 1px solid #ffffff; border-radius: 20px; background: white; box-shadow: 0 22px 60px #2c607329, 0 3px 10px #2c607314; }
+    canvas { display: block; width: 100%; height: auto; aspect-ratio: 900 / 560; outline: none; touch-action: manipulation; }
+    .controls { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; padding: 14px; background: #fff; }
+    button { border: 0; border-radius: 12px; padding: 11px 20px; color: white; background: #238a69; font: inherit; font-weight: 750; cursor: pointer; box-shadow: 0 3px 0 #17664e; }
+    button:hover { background: #187a5c; }
+    button:active { transform: translateY(2px); box-shadow: 0 1px 0 #17664e; }
+    .key-hint { color: #647b87; font-size: 13px; }
+    @media (max-width: 560px) { body { padding: 12px; } .topbar { align-items: start; flex-direction: column; } .badge { display: none; } .controls { gap: 9px; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div><h1>123 木頭人</h1><p class="hint">綠燈前進，紅燈停住，抵達終點就獲勝！</p></div>
+      <span class="badge">免安裝・直接在瀏覽器遊玩</span>
+    </header>
+    <section class="game-shell" aria-label="123 木頭人遊戲">
+      <canvas id="game" width="900" height="560" tabindex="0" aria-label="遊戲畫面。綠燈時按住方向鍵右或 D 前進，紅燈時放開。">你的瀏覽器不支援 Canvas。</canvas>
+      <div class="controls">
+        <button id="start" type="button">開始遊戲</button>
+        <span class="key-hint">按住 → 或 D 前進　・　紅燈時放開　・　R 重新開始</span>
+      </div>
+    </section>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const startButton = document.querySelector("#start");
+      const W = 900, H = 560, START_X = 115, FINISH_X = 755;
+      const game = { state: "intro", phase: "green", phaseEnd: 0, last: 0, x: START_X, moving: false, message: "按 Enter 或點擊開始遊戲！" };
+      const rand = (min, max) => min + Math.random() * (max - min);
+
+      function start() {
+        game.state = "playing"; game.phase = "green"; game.x = START_X;
+        game.moving = false; game.last = performance.now(); game.phaseEnd = game.last + rand(2100, 3400);
+        game.message = "趁木頭人背對你，快往前走！";
+        startButton.textContent = "重新開始";
+        canvas.focus({ preventScroll: true });
+      }
+
+      function keyDown(event) {
+        const key = event.key.toLowerCase();
+        if (["arrowright", " "].includes(key)) event.preventDefault();
+        if (key === "r") { start(); return; }
+        if (!["arrowright", "d", " "].includes(key)) {
+          if (key === "enter" && game.state !== "playing") start();
+          return;
+        }
+        if (game.state !== "playing") { start(); return; }
+        if (game.phase === "red") {
+          game.state = "caught"; game.moving = false;
+          game.message = "被木頭人發現了！按 R 或 Enter 再玩一次。";
+        } else game.moving = true;
+      }
+
+      function keyUp(event) {
+        if (["arrowright", "d", " "].includes(event.key.toLowerCase())) game.moving = false;
+      }
+
+      window.addEventListener("keydown", keyDown);
+      window.addEventListener("keyup", keyUp);
+      window.addEventListener("blur", () => { game.moving = false; });
+      canvas.addEventListener("pointerdown", () => { if (game.state !== "playing") start(); });
+      startButton.addEventListener("click", start);
+
+      function text(str, x, y, size, color, weight = 500, align = "center") {
+        ctx.font = `${weight} ${size}px "Noto Sans TC", "Microsoft JhengHei", sans-serif`;
+        ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(str, x, y);
+      }
+
+      function drawCloud(x, y) {
+        ctx.fillStyle = "#fff"; ctx.beginPath();
+        ctx.ellipse(x + 30, y + 22, 37, 15, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + 18, y + 17, 18, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + 39, y + 11, 20, 23, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + 58, y + 20, 18, 15, 0, 0, Math.PI * 2); ctx.fill();
+      }
+
+      function drawPlayer(x, bob) {
+        ctx.fillStyle = "#b69b72"; ctx.beginPath(); ctx.ellipse(x, 497, 17, 4, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.lineCap = "round"; ctx.strokeStyle = "#315c8c"; ctx.lineWidth = 9;
+        ctx.beginPath(); ctx.moveTo(x, 454 - bob); ctx.lineTo(x, 481 - bob); ctx.stroke();
+        ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, 463 - bob); ctx.lineTo(x - 12, 476 - bob); ctx.moveTo(x, 463 - bob); ctx.lineTo(x + 13, 475 - bob); ctx.stroke();
+        ctx.strokeStyle = "#384b5a"; ctx.lineWidth = 6; ctx.beginPath();
+        ctx.moveTo(x, 480 - bob); ctx.lineTo(x - 10, 493 - bob); ctx.moveTo(x, 480 - bob); ctx.lineTo(x + 10, 493 - bob); ctx.stroke();
+        ctx.fillStyle = "#ffd6a5"; ctx.beginPath(); ctx.arc(x, 442 - bob, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#5b4636"; ctx.beginPath(); ctx.ellipse(x, 435 - bob, 13, 7, 0, Math.PI, Math.PI * 2); ctx.fill();
+      }
+
+      function drawDoll(red) {
+        const x = 785;
+        ctx.fillStyle = "#b69b72"; ctx.beginPath(); ctx.ellipse(x, 497, 32, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#e76f51"; ctx.fillRect(x - 25, 425, 50, 53);
+        ctx.fillStyle = "#ffe0bd"; ctx.beginPath(); ctx.arc(x, 415, 23, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#4a3528"; ctx.beginPath(); ctx.ellipse(x, 400, 24, 13, 0, Math.PI, Math.PI * 2); ctx.fill();
+        if (red) {
+          ctx.fillStyle = "#30251f"; ctx.beginPath(); ctx.arc(x - 9, 413, 2.5, 0, Math.PI * 2); ctx.arc(x + 9, 413, 2.5, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#a83232"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 7, 427); ctx.lineTo(x + 7, 427); ctx.stroke();
+        } else {
+          ctx.fillStyle = "#4a3528"; ctx.beginPath(); ctx.ellipse(x, 411, 25, 16, 0, 0, Math.PI); ctx.fill();
+        }
+        ctx.strokeStyle = "#4a3528"; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(x - 12, 477); ctx.lineTo(x - 18, 493); ctx.moveTo(x + 12, 477); ctx.lineTo(x + 18, 493); ctx.stroke();
+        ctx.fillStyle = red ? "#ff5a5f" : "#55c878"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(x, 342, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        text(red ? "紅燈" : "綠燈", x, 342, 17, "#fff", 800);
+        text("木頭人", x, 276, 14, "#47392f", 700);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "#bdebff"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(770, 88, 40, 0, Math.PI * 2); ctx.fill();
+        drawCloud(115, 82); drawCloud(355, 55); drawCloud(570, 112);
+        ctx.fillStyle = "#88d498"; ctx.fillRect(0, 270, W, 120);
+        ctx.fillStyle = "#66bd7b";
+        for (let x = 25; x < W; x += 95) { ctx.beginPath(); ctx.ellipse(x + 21, 306, 21, 13, 0, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = "#f7e7c6"; ctx.fillRect(0, 390, W, 170);
+        ctx.fillStyle = "#d6c19a"; ctx.fillRect(55, 425, 790, 85);
+        ctx.strokeStyle = "#f8f1df"; ctx.lineWidth = 4;
+        for (let x = 75; x < 840; x += 80) { ctx.beginPath(); ctx.moveTo(x, 467); ctx.lineTo(x + 36, 467); ctx.stroke(); }
+        ctx.strokeStyle = "#795548"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(FINISH_X + 24, 390); ctx.lineTo(FINISH_X + 24, 425); ctx.stroke();
+        ctx.fillStyle = "#ff6b6b"; ctx.beginPath(); ctx.moveTo(FINISH_X + 27, 393); ctx.lineTo(FINISH_X + 83, 408); ctx.lineTo(FINISH_X + 27, 421); ctx.fill();
+        text("終點", FINISH_X + 45, 438, 12, "#684b35", 700);
+
+        const progress = Math.max(0, Math.min(1, (game.x - START_X) / (FINISH_X - START_X)));
+        ctx.fillStyle = "#ffffff"; ctx.globalAlpha = .82; roundRect(24, 18, 286, 43, 12); ctx.fill(); ctx.globalAlpha = 1;
+        text("123 木頭人", 40, 40, 19, "#24445c", 800, "left");
+        ctx.fillStyle = "#fff"; ctx.strokeStyle = "#6e9c8d"; ctx.lineWidth = 2; roundRect(340, 28, 360, 18, 9); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#31a875"; if (progress > 0) { roundRect(343, 31, 354 * progress, 12, 6); ctx.fill(); }
+        text(`前進 ${Math.floor(progress * 100)}%`, 520, 65, 11, "#24445c");
+        drawPlayer(game.x, game.moving && game.phase === "green" ? 4 : 0);
+        drawDoll(game.state === "playing" && game.phase === "red");
+        text(game.message, W / 2, 535, 15, "#3c4a50", 750);
+
+        if (game.state === "intro" || game.state === "caught" || game.state === "won") {
+          ctx.fillStyle = "rgba(23, 42, 58, .76)"; ctx.fillRect(0, 0, W, H);
+          if (game.state === "intro") {
+            text("123 木頭人", W / 2, 190, 38, "#fff", 800);
+            text("綠燈時按住 → 或 D 前進，紅燈時一定要停住！", W / 2, 255, 17, "#e9f4f7");
+            text("抵達終點就獲勝；被抓到可以再試一次。", W / 2, 305, 15, "#e9f4f7");
+            text("按 Enter / → 或點擊開始", W / 2, 375, 20, "#ffe082", 800);
+          } else {
+            text(game.state === "caught" ? "被抓到了！" : "你贏了！", W / 2, 215, 38, "#fff", 800);
+            text(game.message, W / 2, 290, 16, "#e9f4f7");
+            text("按 R / Enter 再玩一次", W / 2, 355, 19, "#ffe082", 800);
+          }
+        }
+      }
+
+      function roundRect(x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2); ctx.beginPath();
+        ctx.moveTo(x + radius, y); ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius); ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius); ctx.closePath();
+      }
+
+      function frame(now) {
+        const dt = Math.min((now - game.last) / 1000 || 0, .05); game.last = now;
+        if (game.state === "playing") {
+          if (game.moving && game.phase === "green") {
+            game.x += 205 * dt;
+            if (game.x >= FINISH_X) { game.x = FINISH_X; game.state = "won"; game.message = "太好了！你成功抵達終點！按 R 或 Enter 再玩一次。"; }
+          }
+          if (now >= game.phaseEnd && game.state === "playing") {
+            if (game.phase === "green") {
+              game.phase = "red"; game.phaseEnd = now + rand(1500, 2700); game.moving = false;
+              game.message = "停住！木頭人正在看你！";
+            } else {
+              game.phase = "green"; game.phaseEnd = now + rand(2000, 3400); game.message = "木頭人轉過去了，快走！";
+            }
+          }
+        }
+        draw(); requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
